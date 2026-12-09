@@ -1,0 +1,12 @@
+[Unit]
+Description=待辦管理頁的 API（127.0.0.1:8472；tailscale serve 把 :8443/api 接過來）
+OnFailure=castle-failure@%n.service
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 %h/castle-kit/remind/web.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

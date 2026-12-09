@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 說明：備份：state 把 ~/castle/state 打包到 ~/castle/backup/state-日期.tgz（不含可重產的備份檔；要異地保存就把 ~/castle/backup 同步出去），留最近 14 份
+set -u
+SRC="$HOME/castle/state"; DEST="$HOME/castle/backup"; KEEP=14
+case "${1:-}" in
+  state)
+    mkdir -p "$DEST"
+    out="$DEST/state-$(date +%F).tgz"
+    tmp="$(mktemp "$DEST/.state-XXXXXX.tgz.tmp")"
+    # 不備份：鎖檔與暫存檔、本身就是備份的 www-backup-*.tgz（登入憑證放 ~/.config，本來就不在 state）
+    if tar -czf "$tmp" -C "$HOME/castle" \
+         --exclude="state/www-backup-*.tgz" --exclude="*.lock" --exclude=".lock" --exclude="*.tmp" \
+         state && tar -tzf "$tmp" >/dev/null; then
+      mv -f "$tmp" "$out"
+    else
+      rm -f "$tmp"; echo "state 打包失敗，備份沒有更新" >&2; exit 1
+    fi
+    # 只留最近 KEEP 份（檔名有日期，照名稱排序就是照時間）
+    ls -1 "$DEST"/state-????-??-??.tgz 2>/dev/null | sort | head -n -"$KEEP" | xargs -r rm -f
+    echo "已備份 state 到 $out（$(du -h "$out" | cut -f1)，共 $(ls -1 "$DEST"/state-????-??-??.tgz | wc -l) 份）" ;;
+  *) echo "用法：castle backup state"; exit 1 ;;
+esac

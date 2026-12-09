@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# castle：中控所有功能的統一入口。
+# 每個功能是 commands/ 裡的一個可執行檔，第二行寫「# 說明：…」。不加參數就列出全部功能。
+set -u
+CMDS="$(dirname "$(readlink -f "$0")")/../commands"
+
+list() {
+  echo "用法：castle <功能> [參數]"
+  echo
+  for f in "$CMDS"/*; do
+    [ -x "$f" ] || continue
+    printf "  %-10s %s\n" "$(basename "$f")" "$(sed -n 's/^# 說明：//p' "$f" | head -1)"
+  done
+}
+
+if [ $# -eq 0 ] || [ "$1" = "help" ] || [ "$1" = "-h" ]; then
+  list
+  exit 0
+fi
+name="$1"; shift
+if [ ! -x "$CMDS/$name" ]; then
+  echo "沒有這個功能：$name"
+  echo
+  list
+  exit 2
+fi
+exec "$CMDS/$name" "$@"

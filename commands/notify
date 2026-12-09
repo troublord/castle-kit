@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# 說明：推播給自己：info 安靜｜urgent 會響。castle notify info "第一行是標題"
+exec python3 -m castle.bark "$@"

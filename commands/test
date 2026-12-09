@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# 說明：跑全部測試（git 追蹤的 test_*.py）；HOME 指到暫存資料夾、只連程式碼，碰不到正式資料、發不出通知；pre-commit 不過就擋 commit
+set -u
+LAB="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+REAL_HOME="$HOME"
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+# 隔離：暫存的 HOME 裡只有程式碼（castle-kit）與 ~/.local（castle、claude 指令與系統 python3 的 castle-kit.pth）；
+# 沒有 ~/castle（資料、state）、~/.config、~/.secrets（登入檔）。測試漏改路徑也只會寫到暫存。
+ln -s "$LAB" "$T/castle-kit"
+ln -s "$REAL_HOME/.local" "$T/.local"
+mkdir -p "$T/castle/state" "$T/castle/log" "$T/castle/www"
+export HOME="$T" PATH="$REAL_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+export PYTHONPATH="$LAB/lib"  # 測這一份的 lib：.pth 寫死指向正式那份，在 castle dev 的資料夾跑時會測錯
+unset TODAY_REPORT_OUTPUT
+cd "$LAB"
+fail=0
+for f in $(git ls-files '*test_*.py'); do
+  [ -f "$f" ] || continue
+  if out="$(timeout 120 python3 "$T/castle-kit/$f" 2>&1)"; then
+    echo "✓ $f"
+  else
+    echo "✗ $f"
+    echo "$out" | tail -n 15 | sed 's/^/    /'
+    fail=1
+  fi
+done
+exit $fail

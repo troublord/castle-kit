@@ -1,0 +1,7 @@
+[Unit]
+Description=提醒中心：照清單發這一分鐘該發的提醒
+OnFailure=castle-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/castle remind run

@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Castle">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>待辦</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='4' y='4' width='32' height='32' rx='6' fill='%23276b5e'/%3E%3Cpath d='M20 10a7 7 0 0 0-7 7v5l-2 4h18l-2-4v-5a7 7 0 0 0-7-7z' fill='none' stroke='%23f5f3ee' stroke-width='2.4' stroke-linejoin='round'/%3E%3Cpath d='M17.5 29a2.5 2.5 0 0 0 5 0' fill='%23e0b56e'/%3E%3C/svg%3E">
+<style>
+  /* 待辦頁（提醒中心的管理頁，日程軸版面）。共用紙色，主色青綠 */
+  :root {
+    color-scheme: light;
+    --bg: #f5f3ee; --panel: #fbfaf7; --panel-hi: #ffffff; --line: #e2ded5;
+    --ink: #26221e; --ink-2: #56504a; --ink-3: #847d74; --pill: #ece8e0;
+    --pri: #276b5e; --pri-soft: #dcebe6; --ok: #2f7d3a; --warn: #9a6200; --warn-soft: #f6ead2; --bad: #a33a2a; --bad-soft: #f6e0da;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #131210; --panel: #1c1a17; --panel-hi: #221f1b; --line: #302c27;
+    --ink: #eee9e2; --ink-2: #c3bcb2; --ink-3: #948c82; --pill: #2a2622;
+    --pri: #6cc2ad; --pri-soft: #1a2e29; --ok: #7cc786; --warn: #e9b04a; --warn-soft: #33281a; --bad: #ec8a78; --bad-soft: #3a221d; } }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #131210; --panel: #1c1a17; --panel-hi: #221f1b; --line: #302c27;
+    --ink: #eee9e2; --ink-2: #c3bcb2; --ink-3: #948c82; --pill: #2a2622;
+    --pri: #6cc2ad; --pri-soft: #1a2e29; --ok: #7cc786; --warn: #e9b04a; --warn-soft: #33281a; --bad: #ec8a78; --bad-soft: #3a221d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.6 system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; background: none; border: 0; text-align: left; }
+  :focus-visible { outline: 3px solid var(--pri); outline-offset: 2px; }
+  .app { max-width: 960px; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right, 0px)) 48px max(16px, env(safe-area-inset-left, 0px)); }
+  .mono { font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; }
+
+  .castle-head { display: flex; align-items: center; gap: 12px; padding: 18px 0 14px; border-bottom: 1px solid var(--line); }
+  .castle-head svg { width: 40px; height: 40px; flex: none; }
+  .castle-head .ce { font: 10.5px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; letter-spacing: .22em; color: var(--ink-3); }
+  .castle-head .ct { font-size: 21px; font-weight: 700; line-height: 1.25; }
+  .castle-head .cs { font-size: 12.5px; color: var(--ink-3); }
+  .embedded .app { padding-top: 16px; }
+
+  .bar { display: flex; align-items: center; gap: 10px; margin-top: 16px; font-size: 12.5px; color: var(--ink-3); }
+  .bar .sp { flex: 1; }
+  .btn { padding: 6px 14px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel); font-size: 14px; }
+  .btn:hover { border-color: var(--pri); color: var(--pri); }
+  .btn.pri { background: var(--pri); border-color: transparent; color: var(--panel-hi); }
+  .btn.pri:hover { filter: brightness(1.08); color: var(--panel-hi); }
+  .btn.sm { padding: 1px 10px; font-size: 12.5px; border-radius: 7px; }
+  .btn.danger { color: var(--bad); }
+  .btn.danger.arm { background: var(--bad); color: var(--panel-hi); border-color: transparent; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .msg { font-size: 13px; color: var(--warn); }
+  .msg:empty { display: none; }
+
+  /* 新增 */
+  .form { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-top: 14px; display: grid; gap: 14px; }
+  .form[hidden] { display: none; }
+  .f label.h { display: block; font-size: 13px; color: var(--ink-2); margin-bottom: 5px; font-weight: 600; }
+  /* 表單改版：一題「什麼時候提醒你？」三選一、提醒方式三選一、能不能勾由選項決定、即時說明＋可撤銷提示 */
+  .f { display: grid; gap: 8px; }
+  .f .q { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 0; }
+  .f input[type=text], .f input[type=datetime-local], .f textarea { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-hi); }
+  .f input[type=date], .f input[type=time], .f select { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-hi); min-width: 0; }
+  .f textarea { resize: vertical; min-height: 64px; font-size: 16px; }
+  .f input:focus, .f textarea:focus, .f select:focus { border-color: var(--pri); outline: none; }
+  .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 460px) { .seg { grid-template-columns: minmax(0, 1fr); } }
+  .seg button { padding: 9px 12px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--panel-hi); display: grid; gap: 1px; }
+  .seg button b { font-size: 15px; }
+  .seg button span { font-size: 12.5px; color: var(--ink-2); line-height: 1.4; }
+  .seg button[aria-pressed="true"] { border-color: var(--pri); background: var(--pri-soft); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .chips[hidden], .f[hidden] { display: none; }
+  .chips .lbl { font-size: 13px; color: var(--ink-3); font-weight: 600; min-width: 2.5em; }
+  .chip { padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel-hi); font-size: 14.5px; }
+  .chip:hover { border-color: var(--pri); }
+  .chip[aria-pressed="true"] { border-color: var(--pri); background: var(--pri); color: var(--panel-hi); }
+  .extra { display: grid; gap: 6px; }
+  .xrow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 14px; color: var(--ink-2); }
+  .xrow button { width: 34px; height: 34px; border-radius: 9px; border: 1px solid var(--line); color: var(--ink-3); text-align: center; }
+  .xrow button:hover { color: var(--bad); border-color: var(--bad); }
+  .link { color: var(--pri); font-size: 14px; padding: 2px 0; justify-self: start; }
+  .levels { display: grid; gap: 6px; }
+  .levels label { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-hi); cursor: pointer; font-size: 14.5px; }
+  .levels label:has(input:checked) { border-color: var(--pri); background: var(--pri-soft); }
+  .levels input { margin-top: 5px; accent-color: var(--pri); }
+  .levels small { display: block; color: var(--ink-2); font-size: 13px; }
+  details.adv summary { cursor: pointer; font-size: 13.5px; color: var(--ink-2); }
+  details.adv[open] summary { margin-bottom: 10px; }
+  details.adv .f + .f { margin-top: 12px; }
+  .pv { background: var(--pri-soft); border-radius: 12px; padding: 10px 14px; font-size: 15px; line-height: 1.7; }
+  .pv .warn { display: block; margin-top: 6px; color: var(--warn); font-size: 14px; }
+  .pv .warn:empty { display: none; }
+  .acts { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+  .acts .msg { flex: 1; }
+  .toast { margin-top: 12px; background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 14px; display: flex; gap: 12px; align-items: center; font-size: 14.5px; }
+  .toast[hidden] { display: none; }
+  .toast span { flex: 1; min-width: 0; }
+  .toast button { border: 1px solid currentColor; border-radius: 8px; padding: 2px 12px; }
+  .it.fresh > .bd > .tt { background: var(--pri-soft); border-radius: 4px; }
+
+  /* 版面：手上的事＋日程軸（主欄）＋側欄（逾期在側欄最上面，整欄從頂端開始）；手機上逾期、手上的事、日程依序，其餘在最下面 */
+  .tl { display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "hand side" "sched side"; grid-template-rows: auto 1fr; gap: 0 18px; margin-top: 16px; align-items: start; }
+  .sched { grid-area: sched; min-width: 0; }
+  /* 手上的事：沒有推播時間、或有到期日的待辦，放主欄最上面 */
+  .hand { grid-area: hand; margin-bottom: 14px; border: 1.5px solid var(--pri); border-radius: 14px; padding: 12px 14px; background: var(--panel-hi); min-width: 0; }
+  .hand[hidden] { display: none; }
+  .hand h3 { font-size: 15px; font-weight: 700; color: var(--pri); margin-bottom: 6px; }
+  .hand h3 .n { font-weight: 400; color: var(--ink-3); margin-left: 6px; font-size: 13px; }
+  .hand .it { padding: 6px 0; border-top: 1px solid var(--line); }
+  .hand .it:first-of-type { border-top: 0; }
+  .hand .tt { -webkit-line-clamp: 1; font-size: 15.5px; }
+  .meta .cd { color: var(--pri); font-weight: 600; }
+  .meta .cd.near { color: var(--warn); }
+  .side { grid-area: side; display: grid; gap: 12px; align-content: start; min-width: 0; }
+  @media (max-width: 720px) {
+    .tl { display: flex; flex-direction: column; }
+    .side { display: contents; }
+    #cOd { order: 0; margin-bottom: 12px; }
+    .hand { order: 1; }
+    .sched { order: 2; }
+    .side > .card:not(#cOd) { order: 3; margin-top: 12px; }
+  }
+
+  .day { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .day:first-child { border-top: 0; padding-top: 2px; }
+  .dl { font-size: 13px; color: var(--ink-2); line-height: 1.3; padding-top: 2px; }
+  .dl b { display: block; font-size: 17px; color: var(--ink); }
+  .dl.today b { color: var(--pri); }
+  .none { font-size: 13.5px; color: var(--ink-3); padding-top: 3px; }
+
+  .it { display: grid; grid-template-columns: 44px 20px minmax(0, 1fr); gap: 8px; align-items: start; padding: 4px 0; }
+  .it.notm { grid-template-columns: 20px minmax(0, 1fr); }
+  .tm { font: 12.5px ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace; color: var(--ink-3); padding-top: 3px; }
+  .tm.loud { color: var(--bad); font-weight: 600; }
+  .box { width: 18px; height: 18px; border: 2px solid var(--ink-3); border-radius: 5px; margin-top: 3px; display: grid; place-items: center; }
+  .box:hover { border-color: var(--pri); background: var(--pri-soft); }
+  .box.on { border-color: var(--ok); background: var(--ok); }
+  .box.on::after { content: ""; width: 5px; height: 9px; border: solid var(--panel-hi); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+  .box:disabled { opacity: .5; }
+  .ic { width: 18px; height: 18px; margin-top: 3px; color: var(--ink-3); }
+  .bd { min-width: 0; }
+  .tt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; width: 100%; }
+  .tt:hover { color: var(--pri); }
+  .tt.run { font: 13.5px ui-monospace, "SF Mono", Consolas, monospace; }
+  .open > .bd > .tt { -webkit-line-clamp: unset; display: block; white-space: pre-wrap; }
+  .done .tt { color: var(--ink-3); text-decoration: line-through; font-weight: 400; }
+  .meta { font-size: 12.5px; color: var(--ink-3); display: flex; gap: 2px 10px; flex-wrap: wrap; align-items: center; }
+  .meta .loud { color: var(--bad); font-weight: 600; }
+  .meta .od { color: var(--warn); }
+
+  .det { margin-top: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; display: grid; gap: 8px; font-size: 13px; color: var(--ink-2); }
+  .det[hidden] { display: none; }
+  .whens { display: flex; flex-wrap: wrap; gap: 6px; }
+  .w { font: 12px ui-monospace, "SF Mono", Consolas, monospace; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); color: var(--ink-2); }
+  .w.sent { color: var(--ok); border-color: transparent; background: var(--pill); }
+  .w.sent::before { content: "✓ "; }
+  .w.skip { color: var(--ink-3); text-decoration: line-through; }
+  .w.next { border-color: var(--pri); color: var(--pri); }
+  .ops { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .ops .id { font: 11.5px ui-monospace, "SF Mono", Consolas, monospace; color: var(--ink-3); margin-right: auto; }
+
+  .card { background: var(--panel-hi); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+  .card[hidden] { display: none; }
+  .card h3, .card summary { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+  .card summary { cursor: pointer; margin-bottom: 0; }
+  details.card[open] summary { margin-bottom: 4px; }
+  .card .n { font-weight: 400; color: var(--ink-3); margin-left: 4px; }
+  .card.od { border-color: var(--warn); }
+  .card.od h3 { color: var(--warn); }
+  .card .tt { font-size: 14px; }
+  .card .it { padding: 3px 0; }
+
+  .foot { margin-top: 28px; font-size: 12.5px; color: var(--ink-3); }
+  .foot code { font-family: ui-monospace, "SF Mono", Consolas, monospace; background: var(--pill); padding: 0 5px; border-radius: 4px; }
+  .qbox { border: 1px dashed var(--line, #d8d3c8); border-radius: 10px; padding: 6px 12px; margin: 0 0 14px; }
+  .qrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 5px 0; font-size: 13.5px; }
+  .qrow .qt { flex: 1; min-width: 8em; }
+  .qrow .qs { font-size: 12px; opacity: .75; }
+  .qrow .qs.bad { opacity: 1; color: #b4472f; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="castle-head">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="4" width="32" height="32" rx="6" fill="#276b5e"/><path d="M20 10a7 7 0 0 0-7 7v5l-2 4h18l-2-4v-5a7 7 0 0 0-7-7z" fill="none" stroke="#f5f3ee" stroke-width="2.4" stroke-linejoin="round"/><path d="M17.5 29a2.5 2.5 0 0 0 5 0" fill="#e0b56e"/></svg>
+    <div><div class="ce">THE CASTLE · REMIND</div><div class="ct">待辦</div><div class="cs">要做的事；有時間的會推到 iPhone，勾掉就不再推</div></div>
+  </header>
+
+  <div class="bar"><span id="upd">讀取中…</span><span class="sp"></span><button class="btn" id="syncBtn" type="button">同步</button><button class="btn pri" id="openAdd" type="button">＋ 新增</button></div>
+  <div id="qbox"></div>
+
+  <form class="form" id="form" hidden autocomplete="off">
+    <div class="f"><label class="h q" for="fText">要做什麼？</label>
+      <textarea id="fText" placeholder="例：帶健保卡去回診"></textarea></div>
+    <div class="f"><div class="h q" id="modeH">什麼時候提醒你？</div>
+      <div class="seg" role="group" aria-labelledby="modeH">
+        <button type="button" data-mode="none"><b>不用提醒</b><span>記著就好，做完打勾</span></button>
+        <button type="button" data-mode="day"><b>某一天</b><span>那天手機跳通知，做完打勾</span></button>
+        <button type="button" data-mode="repeat"><b>固定重複</b><span>每天、每週或每月</span></button>
+      </div></div>
+    <div class="f" id="dayBox">
+      <div class="chips" role="group" aria-label="哪一天"><span class="lbl">哪天</span>
+        <button type="button" class="chip" data-day="0">今天</button>
+        <button type="button" class="chip" data-day="1">明天</button>
+        <button type="button" class="chip" data-day="2">後天</button>
+        <input type="date" id="fDate" aria-label="選別的日期"></div>
+      <div class="chips" role="group" aria-label="幾點"><span class="lbl">幾點</span>
+        <button type="button" class="chip" data-time="09:00">早上 9 點</button>
+        <button type="button" class="chip" data-time="12:00">中午 12 點</button>
+        <button type="button" class="chip" data-time="18:00">傍晚 6 點</button>
+        <button type="button" class="chip" data-time="21:00">晚上 9 點</button>
+        <input type="time" id="fTime" aria-label="自己填時間"></div>
+      <div class="extra" id="extra"></div>
+      <button type="button" class="link" id="addMore">＋ 如果還沒做，再提醒一次</button></div>
+    <div class="f" id="repBox" hidden>
+      <div class="chips" role="group" aria-label="多久一次"><span class="lbl">多久</span>
+        <button type="button" class="chip" data-freq="daily">每天</button>
+        <button type="button" class="chip" data-freq="weekly">每週</button>
+        <button type="button" class="chip" data-freq="monthly">每月</button></div>
+      <div class="chips" id="wdBox" role="group" aria-label="星期幾"><span class="lbl">星期</span></div>
+      <div class="chips" id="mdBox"><span class="lbl">幾號</span><select id="fMday" aria-label="每月幾號"></select></div>
+      <div class="chips" role="group" aria-label="重複的時間"><span class="lbl">幾點</span>
+        <button type="button" class="chip" data-rtime="09:00">早上 9 點</button>
+        <button type="button" class="chip" data-rtime="12:00">中午 12 點</button>
+        <button type="button" class="chip" data-rtime="21:00">晚上 9 點</button>
+        <input type="time" id="fRTime" aria-label="自己填時間"></div></div>
+    <div class="f" id="lvBox"><div class="h q">怎麼提醒？</div>
+      <div class="levels" role="radiogroup" aria-label="怎麼提醒">
+        <label><input type="radio" name="lv" value="normal" id="lvN" checked><span>一般<small>手機跳通知，不出聲</small></span></label>
+        <label><input type="radio" name="lv" value="quiet" id="lvQ"><span>低調<small>放進通知中心，不出聲、不打斷專注模式</small></span></label>
+        <label><input type="radio" name="lv" value="urgent" id="lvU"><span>會響<small>大聲響鈴，靜音也會響。給一定要叫到你的事</small></span></label>
+      </div></div>
+    <details class="adv"><summary>更多設定（通常不用動）</summary>
+      <div class="f" id="untilQ"><label class="h" for="fUntil">過了這個時間就不再提醒</label>
+        <input type="datetime-local" id="fUntil"></div>
+      <div class="f"><label class="h" for="fId">代號（英文小寫、數字與 -，不填會自動取）</label>
+        <input type="text" id="fId" placeholder="例：checkup-1203" pattern="[a-z0-9][a-z0-9\-]{0,39}"></div>
+    </details>
+    <div class="pv" aria-live="polite"><span id="pv"></span><span class="warn" id="pvWarn"></span></div>
+    <div class="acts"><span class="msg" id="fMsg"></span>
+      <button type="button" class="btn" id="cancel">取消</button>
+      <button type="submit" class="btn pri" id="save">加入</button></div>
+  </form>
+  <div class="toast" id="toast" hidden aria-live="polite"><span id="toastMsg"></span><button type="button" id="undo">撤銷</button></div>
+
+  <div class="tl">
+    <section class="hand" id="cNo" hidden><h3>手上的事<span class="n" id="nNo"></span></h3><div id="lNo"></div></section>
+    <div class="sched" id="sched"></div>
+    <aside class="side">
+      <section class="card od" id="cOd" hidden><h3>逾期<span class="n" id="nOd"></span></h3><div id="lOd"></div></section>
+      <details class="card" id="cRt" hidden><summary>例行<span class="n" id="nRt"></span></summary><div id="lRt"></div></details>
+      <details class="card" id="cDone" hidden><summary>最近完成<span class="n" id="nDone"></span></summary><div id="lDone"></div></details>
+      <details class="card" id="cEnd" hidden><summary>已結束<span class="n" id="nEnd"></span></summary><div id="lEnd"></div></details>
+    </aside>
+  </div>
+
+  <p class="foot">點一件事的文字看全部內容、所有時間點與刪除。網頁只能新增固定文字；要在推播當下跑指令產生內容的（例如早上推播），在中控用 <code>castle remind add --run</code>。清單在中控 <code>~/castle/state/remind/</code>。</p>
+</div>
+<script>
+(function () {
+  const API = "/api/remind/";
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const WD = "日一二三四五六";
+  const BELL = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-label="只通知"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/></svg>`;
+  const LOOP = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="例行"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 12a8 8 0 0 1-14 5l-2-2"/><path d="M20 4v5h-5M4 20v-5h5"/></svg>`;
+  let snap = null, armed = null, fresh = null;
+  /* App：清單存在裝置、打開先畫；新增先排隊再送（中控同 id 同內容當成功）；完成、改回、刪除要連線 */
+  const SKEY = "castle-remind-snap", QKEY = "castle-remind-queue";
+  let NET = null, QUEUE = [], SYNCING = null, LAST = 0;
+  try { QUEUE = (JSON.parse(localStorage.getItem(QKEY) || "[]") || []).map((q) => q.state === "failed" ? q : { ...q, state: "queued" }); } catch (e) { QUEUE = []; }
+  const saveQ = () => { try { localStorage.setItem(QKEY, JSON.stringify(QUEUE)); } catch (e) {} };
+  const take = (s) => { snap = s; NET = true; LAST = Date.now(); try { localStorage.setItem(SKEY, JSON.stringify({ snap: s, at: LAST })); } catch (e) {} };
+  const opened = new Set();
+
+  const dOf = (s) => new Date(s.slice(0, 10) + "T00:00");
+  const md = (s) => { const d = dOf(s); return `${d.getMonth() + 1}/${d.getDate()}`; };   // "2026-11-21…" → "11/21"
+  const wd = (s) => WD[dOf(s).getDay()];
+  const mdw = (s) => `${md(s)}（${wd(s)}）`;
+  const hm = (s) => s.slice(11, 16);
+  const ddiff = (a, b) => Math.round((dOf(b) - dOf(a)) / 864e5);
+  const isCron = (w) => w.startsWith("cron ");
+
+  function cronParts(c) {  // → { days: "每月 5 號", hm: "09:00" }；看不懂的照原樣
+    const f = c.split(/\s+/);
+    if (f.length === 5 && /^\d+$/.test(f[0]) && /^\d+$/.test(f[1]) && f[3] === "*") {
+      const t = `${f[1].padStart(2, "0")}:${f[0].padStart(2, "0")}`;
+      if (/^\d+$/.test(f[2]) && f[4] === "*") return { days: `每月 ${+f[2]} 號`, hm: t };
+      if (f[2] === "*") {
+        const days = { "*": "每天", "1-5": "平日", "6,0": "週末", "0,6": "週末" }[f[4]] ||
+          ("週" + f[4].split(",").map((x) => WD[+x % 7] || x).join("、"));
+        return { days, hm: t };
+      }
+    }
+    return { days: "cron " + c, hm: "" };
+  }
+  const cronDesc = (it, withTime) => it.when.filter(isCron).map((w) => {
+    const p = cronParts(w.slice(5)); return withTime && p.hm ? `${p.days} ${p.hm}` : p.days;
+  }).join("、");
+
+  // 連不上（網路、逾時、5xx）帶 net=true：排隊的留著下次再送；4xx 是中控不收
+  async function call(path, body) {
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), body ? 15000 : 6000);
+    let r;
+    try { r = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ac.signal } : { cache: "no-store", signal: ac.signal }); }
+    catch (e) { throw Object.assign(new Error("連不上中控"), { net: true }); }
+    finally { clearTimeout(t); }
+    const j = await r.json().catch(() => ({ error: "中控回了看不懂的東西" }));
+    if (!r.ok) throw Object.assign(new Error(j.error || ("HTTP " + r.status)), { net: r.status >= 500 });
+    return j;
+  }
+
+  /* ---------- 分類（只在頁面算，不改 remind.py） ---------- */
+  function classify() {
+    const today = snap.now.slice(0, 10);
+    const g = { days: {}, od: [], no: [], rt: [], done: [], end: [] };
+    const put = (day, e) => (g.days[day] = g.days[day] || []).push(e);
+    for (const it of snap.items) {
+      const task = it.skip_if === "done";
+      const routine = it.when.some(isCron);
+      const fixed = it.when.filter((w) => !isCron(w));
+      if (task && it.done) { g.done.push(it); continue; }
+      if (routine) {
+        // next 只往後找 8 天（remind.py next_time），每月的會是空的；cron 只有過了 until 才算結束
+        if (it.until && it.until < snap.now) { g.end.push(it); continue; }
+        g.rt.push(it);
+        // 跑指令的系統項目（morning）只放側欄；文字的例行在 14 天內的下一次出現一列
+        if (it.content != null && it.next && ddiff(today, it.next) < 14) put(it.next.slice(0, 10), { it, kind: "rt", t: hm(it.next) });
+        continue;
+      }
+      // 手上的事：沒有推播時間的、有到期日還沒過的，都放主欄最上面，不進日程
+      if (task && (!it.when.length || it.due)) {
+        if (!it.due || it.due >= today) g.no.push(it);
+        else g.od.push({ it, orig: it.due });
+        continue;
+      }
+      if (it.next) { put(it.next.slice(0, 10), { it, kind: task ? "task" : "note", t: hm(it.next) }); continue; }
+      if (task) g.od.push({ it, orig: it.due || fixed[fixed.length - 1] || today });
+      else g.end.push(it);
+    }
+    for (const k in g.days) g.days[k].sort((a, b) => a.t.localeCompare(b.t));
+    g.od.sort((a, b) => a.orig.localeCompare(b.orig));
+    g.no.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+    g.done.sort((a, b) => b.done.localeCompare(a.done));
+    const lastW = (i) => i.when.filter((w) => !isCron(w)).pop() || "";
+    g.end.sort((a, b) => lastW(b).localeCompare(lastW(a)));
+    return { today, g };
+  }
+
+  /* ---------- 一列 ---------- */
+  const RUN_NAMES = { morning: "早上推播（今日判斷＋今日報網址）" };  // 跑指令的提醒沒有文字，用這個當標題；指令本身在展開區
+  const nameOf = (it) => it.content != null ? it.content : (RUN_NAMES[it.id] || "系統推播 " + it.id);
+  function mark(it, kind) {
+    const lbl = esc(nameOf(it).split(String.fromCharCode(10))[0].slice(0, 40));
+    if (kind === "rt") return LOOP;
+    if (kind === "note") return BELL;
+    if (it.done) return `<button class="box on" type="button" data-op="undone" data-id="${esc(it.id)}" aria-label="改回未完成：${lbl}" title="改回未完成"></button>`;
+    return `<button class="box" type="button" data-op="done" data-id="${esc(it.id)}" aria-label="完成：${lbl}" title="完成"></button>`;
+  }
+  function details(it) {
+    const whens = it.when.map((w) => {
+      if (isCron(w)) return `<span class="w${it.next ? " next" : ""}">${esc(cronParts(w.slice(5)).days + " " + cronParts(w.slice(5)).hm)}</span>`;
+      const cls = it.sent.includes(w) ? "sent" : (w === it.next ? "next" : (w < snap.now ? "skip" : ""));
+      return `<span class="w ${cls}">${mdw(w)} ${hm(w)}</span>`;
+    }).join("");
+    const info = [];
+    if (!it.when.length) info.push("不推播");
+    if (it.due) info.push(`到期 ${mdw(it.due)}`);
+    if (it.until) info.push(`截止 ${mdw(it.until)} ${hm(it.until)}`);
+    info.push(`已推 ${it.sent.length} 次`);
+    if (it.run) info.push(`跑指令 <span class="mono">${esc(it.run)}</span>`);
+    const rm = `<button class="btn sm danger${armed === it.id ? " arm" : ""}" type="button" data-op="rm" data-id="${esc(it.id)}">${armed === it.id ? "再按一次刪除" : "刪除"}</button>`;
+    return `<div class="det"${opened.has(it.id) ? "" : " hidden"}>${whens ? `<div class="whens">${whens}</div>` : ""}
+      <div>${info.join(" · ")}</div><div class="ops"><span class="id">${esc(it.id)}</span>${rm}</div></div>`;
+  }
+  function row(it, kind, tm, meta) {
+    const title = esc(nameOf(it));
+    const tmCell = tm == null ? "" : `<span class="tm${it.level === "urgent" && kind !== "rt" ? " loud" : ""}">${esc(tm)}</span>`;
+    const cls = ["it", tm == null ? "notm" : "", it.done ? "done" : "", opened.has(it.id) ? "open" : "", it.id === fresh ? "fresh" : ""].filter(Boolean).join(" ");
+    return `<div class="${cls}">${tmCell}${mark(it, kind)}<div class="bd">
+      <button class="tt" type="button" data-op="open" data-id="${esc(it.id)}" aria-expanded="${opened.has(it.id)}">${title}</button>
+      ${meta.length ? `<div class="meta">${meta.join("")}</div>` : ""}${details(it)}</div></div>`;
+  }
+  function levelMeta(it, m) {
+    if (it.level === "urgent") m.push(`<span class="loud">會響</span>`);
+    else if (it.level === "quiet") m.push(`<span>低調</span>`);
+  }
+  function schedMeta(e, day) {
+    const it = e.it, m = [];
+    if (e.kind === "rt") { m.push(`<span>${esc(cronDesc(it, false))}</span>`); levelMeta(it, m); return m; }
+    if (!e.t) m.push(`<span>到期日${it.when.length ? "" : "，不推播"}</span>`);
+    if (it.next) {
+      const later = it.when.filter((w) => !isCron(w) && w > it.next && !it.sent.includes(w));
+      const same = later.filter((w) => w.startsWith(day)).map(hm);
+      const other = later.filter((w) => !w.startsWith(day));
+      if (same.length) m.push(`<span>${same.join("、")} 再推一次</span>`);
+      if (other.length) m.push(`<span>${other.map((w) => md(w) + " " + hm(w)).join("、")} 還會推</span>`);
+    }
+    if (it.until) m.push(`<span>截止 ${it.until.startsWith(day) ? "" : md(it.until) + " "}${hm(it.until)}</span>`);
+    levelMeta(it, m);
+    return m;
+  }
+
+  /* ---------- 畫 ---------- */
+  function section(card, list, n, html, count) {
+    $(card).hidden = !count; $(list).innerHTML = html; $(n).textContent = count;
+  }
+  function render() {
+    if (!snap) return;
+    const { today, g } = classify();
+    const days = Object.keys(g.days).filter((d) => d !== today).sort();
+    const dayHead = (d) => {
+      const k = ddiff(today, d);
+      return k === 0 ? `<div class="dl today"><b>今天</b>${md(d)} ${wd(d)}</div>`
+        : k === 1 ? `<div class="dl"><b>明天</b>${md(d)} ${wd(d)}</div>`
+        : `<div class="dl"><b>${md(d)}</b>${wd(d)}</div>`;
+    };
+    const dayBody = (d) => (g.days[d] || []).map((e) => row(e.it, e.kind, e.t || "當天", schedMeta(e, d))).join("");
+    $("sched").innerHTML = `<div class="day">${dayHead(today)}<div>${dayBody(today) || `<p class="none">今天沒有到期的事</p>`}</div></div>`
+      + days.map((d) => `<div class="day">${dayHead(d)}<div>${dayBody(d)}</div></div>`).join("");
+
+    section("cOd", "lOd", "nOd", g.od.map(({ it, orig }) => {
+      const m = [`<span class="od">原訂 ${mdw(orig)}</span>`]; levelMeta(it, m);
+      return row(it, "task", null, m);
+    }).join(""), g.od.length);
+    section("cNo", "lNo", "nNo", g.no.map((it) => {
+      const m = [];
+      if (it.due) {
+        const k = ddiff(today, it.due);
+        m.push(`<span class="cd${k <= 3 ? " near" : ""}">${k === 0 ? "今天到期" : `${mdw(it.due)} 到期 · 剩 ${k} 天`}</span>`);
+        if (it.next) m.push(`<span>${it.next.startsWith(today) ? "今天" : md(it.next)} ${hm(it.next)} 推</span>`);
+      }
+      levelMeta(it, m);
+      return row(it, "task", null, m);
+    }).join(""), g.no.length);
+    section("cRt", "lRt", "nRt", g.rt.map((it) => {
+      const m = [];
+      if (it.content == null) m.push(`<span>系統產生內容</span>`);
+      m.push(`<span>${esc(cronDesc(it, true))}</span>`);
+      return row(it, "rt", null, m);
+    }).join(""), g.rt.length);
+    const doneShown = g.done.slice(0, 20);
+    section("cDone", "lDone", "nDone", doneShown.map((it) => row(it, "task", null, [
+      `<span>${mdw(it.done)} ${it.done.slice(11, 16)} 完成</span>`,
+      `<button class="btn sm" type="button" data-op="undone" data-id="${esc(it.id)}">改回</button>`])).join(""), g.done.length);
+    section("cEnd", "lEnd", "nEnd", g.end.map((it) => {
+      const last = it.when.filter((w) => !isCron(w)).pop();
+      return row(it, it.when.some(isCron) ? "rt" : "note", null, last ? [`<span>最後 ${mdw(last)} ${hm(last)}</span>`] : []);
+    }).join(""), g.end.length);
+    $("upd").textContent = `中控時間 ${snap.now.slice(11)}；排程上次跑 ${snap.last_tick ? snap.last_tick.slice(11, 16) : "—"}`;
+  }
+
+  // 同步：先送排隊，再拿清單；連不上就留著上次的清單（不等網路）
+  function load() {
+    if (SYNCING) { SYNCING.again = true; return SYNCING; }
+    const run = doSync().finally(() => { SYNCING = null; if (run.again) load(); else { if (snap && NET !== false) render(); status(); } });
+    SYNCING = run; status(); return run;
+  }
+  async function doSync() {
+    let down = false;
+    for (let q; (q = QUEUE.find((x) => x.state === "queued")); ) {
+      q.state = "saving"; saveQ(); renderQ();
+      try { take(await call("add", q.body)); QUEUE = QUEUE.filter((x) => x !== q); }
+      catch (e) { if (e.net) { q.state = "queued"; NET = false; down = true; saveQ(); break; } q.state = "failed"; q.err = e.message; }
+      saveQ();
+    }
+    if (!down) {
+      try { take(await call("list")); }
+      catch (e) { if (e.net) NET = false; else $("upd").textContent = "讀不到待辦清單：" + e.message; }
+    }
+    if (snap) render();
+    status();
+  }
+  function status() {
+    renderQ();
+    const b = $("syncBtn"); if (b) b.disabled = !!SYNCING;
+    if (!snap) { if (NET === false) $("upd").textContent = "連不上中控，這台裝置也還沒有存過清單"; return; }
+    if (SYNCING) $("upd").textContent = "同步中…";
+    else if (NET === false) {
+      const d = new Date(LAST), z = (n) => String(n).padStart(2, "0");
+      $("upd").textContent = `離線・顯示 ${d.getMonth() + 1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())} 的清單；完成、改回、刪除要連上中控`;
+    }
+  }
+  // 排隊中的新增（還沒進中控）：列在清單上面，可以拿掉
+  function renderQ() {
+    const box = $("qbox"); if (!box) return;
+    if (!QUEUE.length) { box.innerHTML = ""; return; }
+    box.innerHTML = `<div class="qbox">${QUEUE.map((q, i) => `<div class="qrow"><span class="qt">${esc(q.body.content.split("\n")[0].slice(0, 40))}</span>
+      <span class="qs${q.state === "failed" ? " bad" : ""}">${q.state === "failed" ? "沒加進去：" + esc(q.err || "") : q.state === "saving" ? "送出中…" : NET === false ? "離線，連上會自動送出" : "等待送出"}</span>
+      ${q.state === "saving" ? "" : `${q.state === "failed" ? `<button class="btn sm" type="button" data-q="retry" data-i="${i}">重試</button>` : ""}<button class="btn sm" type="button" data-q="drop" data-i="${i}">拿掉</button>`}</div>`).join("")}</div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-q]"); if (!b) return;
+    const q = QUEUE[+b.dataset.i]; if (!q) return;
+    if (b.dataset.q === "drop") QUEUE = QUEUE.filter((x) => x !== q); else { q.state = "queued"; q.err = ""; }
+    saveQ(); renderQ(); if (b.dataset.q === "retry") load();
+  });
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-op]");
+    if (!b) { if (armed) { armed = null; render(); } return; }
+    const id = b.dataset.id, op = b.dataset.op;
+    if (op === "open") { opened.has(id) ? opened.delete(id) : opened.add(id); armed = null; render(); return; }
+    if (NET !== true) { $("upd").textContent = "離線中，連上中控才能完成、改回、刪除"; return; }
+    if (op === "rm" && armed !== id) { armed = id; render(); return; }
+    armed = null; b.disabled = true;
+    try { take(await call(op, { id })); if (op === "rm") opened.delete(id); render(); }
+    catch (err) { if (err.net) NET = false; b.disabled = false; $("upd").textContent = "沒成功：" + err.message; }
+  });
+
+  /* ---------- 新增表單 ---------- */
+  // 「什麼時候提醒你？」三選一決定送出的內容：
+  //   不用提醒 → when 空、能打勾；某一天 → due＋when（日期＋時間，可再加幾次）、能打勾；固定重複 → cron、不能打勾
+  const pad = (n) => String(n).padStart(2, "0");
+  const isoD = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const todayIso = () => (snap ? snap.now.slice(0, 10) : isoD(new Date()));   // 用中控的日期
+  const plusDays = (s, n) => { const d = dOf(s); d.setDate(d.getDate() + n); return isoD(d); };
+  const F = {};
+  function resetForm() {
+    $("form").reset();
+    Object.assign(F, { mode: "day", date: plusDays(todayIso(), 1), time: "09:00", extra: [], freq: "weekly", wds: new Set([1]), mday: 1, rtime: "21:00" });
+    $("fMsg").textContent = ""; renderExtra(); formUpdate();
+  }
+  for (const i of [1, 2, 3, 4, 5, 6, 0]) $("wdBox").insertAdjacentHTML("beforeend", `<button type="button" class="chip" data-wd="${i}">${WD[i]}</button>`);
+  for (let i = 1; i <= 28; i++) $("fMday").add(new Option(`${i} 號`, i));
+
+  const rel = (s) => { const k = ddiff(todayIso(), s); return k === 0 ? "今天" : k === 1 ? "明天" : k === 2 ? "後天" : ""; };
+  const dayText = (s) => rel(s) ? `${rel(s)}（${md(s)} 週${wd(s)}）` : `${md(s)}（週${wd(s)}）`;
+  const timeText = (t) => {
+    const [h, m] = t.split(":").map(Number);
+    const part = h < 11 ? "早上" : h < 13 ? "中午" : h < 18 ? "下午" : "晚上";
+    return `${part} ${h > 12 ? h - 12 : h}${m ? ":" + pad(m) : " 點"}`;
+  };
+  const slots = () => [{ date: F.date, time: F.time }, ...F.extra.filter((x) => x.date && x.time)];
+  const sortedWds = () => [...F.wds].sort((a, b) => (a || 7) - (b || 7));
+  function cronOf() {
+    const [h, m] = F.rtime.split(":").map(Number);
+    const days = F.freq === "monthly" ? `${F.mday} * *` : F.freq === "weekly" ? `* * ${sortedWds().join(",")}` : "* * *";
+    return `cron ${m} ${h} ${days}`;
+  }
+  const level = () => document.querySelector("input[name=lv]:checked").value;
+
+  function sentence() {   // 加入之後會怎樣，一句話
+    const what = $("fText").value.trim() || "（還沒寫要做什麼）";
+    const how = { urgent: "手機會大聲響鈴（靜音也會響）", quiet: "手機會低調地放進通知中心", normal: "手機會跳通知" }[level()];
+    if (F.mode === "none") return [`「${what}」會列在「手上的事」，不會跳通知。做完打勾就好。`, ""];
+    if (F.mode === "repeat") {
+      if (F.freq === "weekly" && !F.wds.size) return ["", "選星期幾。"];
+      const when = F.freq === "daily" ? "每天" : F.freq === "weekly" ? "每週" + sortedWds().map((i) => WD[i]).join("、") : `每月 ${F.mday} 號`;
+      return [`${when}${timeText(F.rtime)}，${how}「${what}」。會一直重複，不用打勾；不需要了就點它、按刪除。`, ""];
+    }
+    const s = slots();
+    let t = `${dayText(F.date)}${timeText(F.time)}，${how}「${what}」。`;
+    t += s.length > 1 ? `還沒做的話，${s.slice(1).map((x) => dayText(x.date) + timeText(x.time)).join("、")} 再提醒；打勾之後就不再提醒。`
+      : "那天沒做完，會留在「逾期」，直到你打勾。";
+    const now = snap ? snap.now.slice(0, 16) : "";
+    const past = s.filter((x) => `${x.date} ${x.time}` <= now);
+    return [t, past.length ? `${past.map((x) => `${dayText(x.date)} ${x.time}`).join("、")}已經過了，這個時間不會提醒。` : ""];
+  }
+  function formUpdate() {
+    const press = (sel, on) => document.querySelectorAll(sel).forEach((b) => b.setAttribute("aria-pressed", String(on(b.dataset))));
+    press("[data-mode]", (d) => d.mode === F.mode);
+    press("[data-day]", (d) => plusDays(todayIso(), +d.day) === F.date);
+    press("[data-time]", (d) => d.time === F.time);
+    press("[data-freq]", (d) => d.freq === F.freq);
+    press("[data-rtime]", (d) => d.rtime === F.rtime);
+    press("[data-wd]", (d) => F.wds.has(+d.wd));
+    $("fDate").value = F.date; $("fTime").value = F.time; $("fRTime").value = F.rtime; $("fMday").value = F.mday;
+    $("dayBox").hidden = F.mode !== "day"; $("repBox").hidden = F.mode !== "repeat";
+    $("lvBox").hidden = F.mode === "none"; $("untilQ").hidden = F.mode !== "day";
+    $("wdBox").hidden = F.freq !== "weekly"; $("mdBox").hidden = F.freq !== "monthly";
+    const [t, w] = sentence();
+    $("pv").textContent = t; $("pvWarn").textContent = w;
+  }
+  function renderExtra() {
+    const box = $("extra"); box.innerHTML = "";
+    F.extra.forEach((x, i) => {
+      const r = document.createElement("div"); r.className = "xrow";
+      r.innerHTML = `還沒做的話，<input type="date" aria-label="再提醒的日期"><input type="time" aria-label="再提醒的時間">再提醒一次<button type="button" aria-label="不用這次提醒">×</button>`;
+      const [d, t] = r.querySelectorAll("input");
+      d.value = x.date; t.value = x.time;
+      d.oninput = () => { x.date = d.value; formUpdate(); };
+      t.oninput = () => { x.time = t.value; formUpdate(); };
+      r.querySelector("button").onclick = () => { F.extra.splice(i, 1); renderExtra(); formUpdate(); };
+      box.appendChild(r);
+    });
+  }
+  $("form").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const d = b.dataset;
+    if (d.mode) F.mode = d.mode;
+    else if (d.day !== undefined) F.date = plusDays(todayIso(), +d.day);
+    else if (d.time) F.time = d.time;
+    else if (d.freq) F.freq = d.freq;
+    else if (d.rtime) F.rtime = d.rtime;
+    else if (d.wd !== undefined) { const w = +d.wd; F.wds.has(w) ? F.wds.delete(w) : F.wds.add(w); }
+    else return;
+    formUpdate();
+  });
+  $("fDate").oninput = (e) => { if (e.target.value) { F.date = e.target.value; formUpdate(); } };
+  $("fTime").oninput = (e) => { if (e.target.value) { F.time = e.target.value; formUpdate(); } };
+  $("fRTime").oninput = (e) => { if (e.target.value) { F.rtime = e.target.value; formUpdate(); } };
+  $("fMday").onchange = (e) => { F.mday = +e.target.value; formUpdate(); };
+  $("fText").oninput = formUpdate;
+  document.querySelectorAll("input[name=lv]").forEach((r) => (r.onchange = formUpdate));
+  $("addMore").onclick = () => {
+    const last = F.extra.length ? F.extra[F.extra.length - 1] : { date: F.date, time: F.time };
+    F.extra.push({ date: plusDays(last.date, 1), time: last.time }); renderExtra(); formUpdate();
+  };
+  $("openAdd").onclick = () => { const f = $("form"); f.hidden = !f.hidden; if (!f.hidden) { resetForm(); $("fText").focus(); } };
+  $("cancel").onclick = () => { $("form").hidden = true; };
+
+  let toastTimer = null, lastAdded = null;
+  function toast(msg, undoable) {
+    $("toastMsg").textContent = msg; $("undo").hidden = !undoable; $("toast").hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { $("toast").hidden = true; fresh = null; render(); }, 15000);
+  }
+  $("undo").onclick = async () => {
+    if (!lastAdded) return;
+    const queued = QUEUE.find((q) => q.body.id === lastAdded && q.state !== "saving");
+    if (queued) { QUEUE = QUEUE.filter((q) => q !== queued); saveQ(); renderQ(); lastAdded = null; toast("已撤銷，沒有加進去。", false); return; }
+    $("undo").disabled = true;
+    try { take(await call("rm", { id: lastAdded })); lastAdded = null; fresh = null; render(); toast("已撤銷，沒有加進去。", false); }
+    catch (err) { toast("撤銷沒成功：" + err.message, true); }
+    finally { $("undo").disabled = false; }
+  };
+  $("form").onsubmit = async (e) => {
+    e.preventDefault();
+    const content = $("fText").value.trim();
+    if (!content) { $("fMsg").textContent = "先寫要做什麼"; $("fText").focus(); return; }
+    if (F.mode === "repeat" && F.freq === "weekly" && !F.wds.size) { $("fMsg").textContent = "選星期幾"; return; }
+    const n = new Date();
+    const id = $("fId").value.trim().toLowerCase() || `r-${pad(n.getMonth() + 1)}${pad(n.getDate())}-${pad(n.getHours())}${pad(n.getMinutes())}${pad(n.getSeconds())}`;
+    const body = { id, content, when: [], due: null, until: null, skip_if_done: true, level: "normal" };
+    if (F.mode === "day") {
+      body.when = slots().map((x) => `${x.date} ${x.time}`); body.due = F.date; body.level = level();
+      body.until = $("fUntil").value || null;
+    } else if (F.mode === "repeat") {
+      body.when = [cronOf()]; body.skip_if_done = false; body.level = level();
+    }
+    const done = F.mode === "none" ? "列在「手上的事」" : F.mode === "repeat" ? "排進「例行」"
+      : `${dayText(F.date)}${timeText(F.time)} 會提醒你`;
+    // 一律先進這台裝置的排隊，id 在這裡就定了；送出由同步負責，中控同 id 同內容當成功
+    QUEUE.push({ body, state: "queued" }); saveQ();
+    lastAdded = id; fresh = id; $("form").hidden = true; $("fMsg").textContent = ""; renderQ();
+    toast(`已記下「${content.split("\n")[0].slice(0, 30)}」，${NET === false ? "連上中控會送出" : done}。`, true);
+    load();
+  };
+
+  // 先畫這台裝置上次存的清單（打開不等網路），再同步
+  try { const s = JSON.parse(localStorage.getItem(SKEY) || "null"); if (s && s.snap) { snap = s.snap; LAST = s.at || 0; render(); } } catch (e) {}
+  $("syncBtn").onclick = () => load();
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
+})();
+</script>
+</body>
+</html>

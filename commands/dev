@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# 說明：大改在另一份資料夾做：start <名稱>｜test｜merge｜drop --yes｜status｜check（早上鏈：超過 12 小時沒 commit 的改動通知一次、放進待辦）
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+LAB="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"  # 正式在跑的那份
+DEV="$LAB-dev"  # 大改用的另一份（git worktree，同一個 repo），一次只開一份
+git_lab() { git -C "$LAB" "$@"; }
+git_dev() { git -C "$DEV" "$@"; }
+branch() { git_dev rev-parse --abbrev-ref HEAD; }
+die() { echo "$*" >&2; exit 1; }
+
+# 合併後要重啟的服務：照改到的路徑判斷（timer 的程式下一次觸發就是新的，不用重啟）
+restart_hint() {
+  local files="$1" svc=()
+  grep -qE '^(lib/|remind/)' <<<"$files" && svc+=(castle-remind-web)
+  if grep -q '^systemd/' <<<"$files"; then
+    echo "改到 systemd/：repo 裡的是副本，要生效得把檔案複製到 ~/.config/systemd/user/ 再 systemctl --user daemon-reload"
+  fi
+  if [ ${#svc[@]} -gt 0 ]; then echo "要重啟：systemctl --user restart ${svc[*]}"; else echo "不用重啟常駐服務"; fi
+}
+
+case "${1:-status}" in
+  start)
+    name="${2:?用法：castle dev start <名稱，例 remind-retry>}"
+    [[ "$name" =~ ^[a-z0-9-]+$ ]] || die "名稱只用小寫英文、數字、連字號"
+    [ -e "$DEV" ] && die "已經有一份 $DEV（分支 $(branch)）。做完先 castle dev merge 或 drop"
+    git_lab worktree add -q "$DEV" -b "dev/$name" main || die "開不出來"
+    echo "開好了：$DEV（分支 dev/$name，從 main 開始）"
+    echo "在那裡改、commit；測試用 castle dev test；做完 castle dev merge。正式那份不受影響。"
+    ;;
+  test)
+    [ -d "$DEV" ] || die "沒有 $DEV"
+    "$DEV/commands/test"
+    ;;
+  status)
+    if [ ! -d "$DEV" ]; then echo "沒有開著的 $DEV"; else
+      echo "$DEV：分支 $(branch)，比 main 多 $(git_lab rev-list --count "main..$(branch)") 個 commit"
+      git_dev status --short | sed 's/^/  沒 commit：/'
+    fi
+    git_lab status --short | sed 's/^/  正式那份沒 commit：/'
+    ;;
+  merge)
+    [ -d "$DEV" ] || die "沒有 $DEV"
+    b="$(branch)"
+    [ -z "$(git_dev status --porcelain)" ] || die "$DEV 還有沒 commit 的改動，先 commit"
+    [ -n "$(git_lab rev-list "main..$b")" ] || die "$b 沒有新的 commit，不用合併（要放棄就 castle dev drop --yes）"
+    [ -z "$(git_lab status --porcelain)" ] || die "正式那份有沒 commit 的改動（可能是別的 session 在改），先處理再合併：$(git_lab status --short | head -3 | tr '\n' ' ')"
+    git_lab merge-base --is-ancestor main "$b" || die "main 在你開工後有新的 commit。先在 $DEV 跑 git rebase main、castle dev test，再 merge"
+    echo "== 測試（$DEV）"
+    "$DEV/commands/test" || die "測試沒過，沒有合併"
+    files="$(git_lab diff --name-only "main..$b")"
+    git_lab merge -q --ff-only "$b" || die "合併失敗"
+    git_lab worktree remove "$DEV" && git_lab branch -q -d "$b"
+    echo "合併好了（main → $(git_lab log -1 --format='%h %s')），$DEV 已收掉"
+    echo "改到的檔案："; sed 's/^/  /' <<<"$files"
+    restart_hint "$files"
+    ;;
+  drop)
+    [ -d "$DEV" ] || die "沒有 $DEV"
+    b="$(branch)"
+    [ "${2:-}" = "--yes" ] || die "會丟掉 $b 上還沒合併的 $(git_lab rev-list --count "main..$b") 個 commit 與沒 commit 的改動。確定就 castle dev drop --yes"
+    git_lab worktree remove --force "$DEV" && git_lab branch -q -D "$b" && echo "已放棄 $b，$DEV 已收掉"
+    ;;
+  check)
+    # 早上鏈：正式那份或 $DEV 有超過 12 小時沒動的未 commit 改動 → 通知一次、放進待辦；待辦沒按完成不再通知
+    for dir in "$LAB" "$DEV"; do
+      [ -d "$dir" ] || continue
+      changed="$(git -C "$dir" status --porcelain)"
+      [ -n "$changed" ] || continue
+      newest=0
+      while IFS= read -r -d '' f; do
+        [ -e "$dir/$f" ] && t=$(stat -c %Y "$dir/$f") && [ "$t" -gt "$newest" ] && newest=$t
+      done < <(git -C "$dir" status --porcelain -z | tr '\0' '\n' | cut -c4- | tr '\n' '\0')
+      age=$(( ($(date +%s) - newest) / 3600 ))
+      [ "$age" -ge 12 ] || { echo "$dir 有改動，但 $age 小時內還在動，先不管"; continue; }
+      id="uncommitted-$(basename "$dir")"
+      n=$(wc -l <<<"$changed")
+      r="$(castle remind ensure-todo "$id" "處理 $dir 沒 commit 的改動（$n 個檔，$(date +%m/%d) 發現；commit 或還原）" 2>&1)" || { echo "待辦加不進去：$r"; continue; }
+      if [ "$r" = open ]; then echo "$dir 還有沒 commit 的改動；待辦 $id 還沒完成，不再通知"; continue; fi
+      castle notify info "$dir 有 $n 個檔超過 $age 小時沒 commit（可能是哪個 session 改到一半），已放進待辦（$id）：
+$(head -5 <<<"$changed")"
+    done
+    ;;
+  *) die "用法：castle dev start <名稱>｜test｜status｜merge｜drop --yes｜check" ;;
+esac

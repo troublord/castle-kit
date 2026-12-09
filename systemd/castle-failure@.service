@@ -1,0 +1,6 @@
+[Unit]
+Description=Castle 服務失敗：通知一次、放進待辦 fail-<名稱>（%i）
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/castle failure %i

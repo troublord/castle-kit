@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# 說明：執行環境版本：check 比對 claude CLI 版本，跟上次不同就記進 ~/castle/log/versions.log 並知會（早上鏈）
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+STATE="$HOME/castle/state/claude_version"; LOG="$HOME/castle/log/versions.log"
+case "${1:-}" in
+  check)
+    # claude 會自己更新（不鎖版本）；版本變了留紀錄，AI 功能哪天突然壞掉時對得出是不是更新造成的
+    now="$(claude --version 2>/dev/null | head -1)"
+    [ -n "$now" ] || { echo "claude --version 沒有回應"; exit 1; }
+    old="$(cat "$STATE" 2>/dev/null)"
+    if [ "$now" != "$old" ]; then
+      mkdir -p "$(dirname "$STATE")" "$(dirname "$LOG")"
+      echo "$now" > "$STATE"
+      echo "$(date "+%F %T") claude ${old:-（首次記錄）} → $now" >> "$LOG"
+      [ -n "$old" ] && castle notify info "claude CLI 更新了：$old → $now（AI 功能有異狀時先想到這個；紀錄在 ~/castle/log/versions.log）"
+      echo "claude：${old:-（首次記錄）} → $now"
+    else
+      echo "claude：$now（沒變）"
+    fi ;;
+  *) echo "用法：castle versions check"; exit 1 ;;
+esac

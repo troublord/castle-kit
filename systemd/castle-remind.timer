@@ -1,0 +1,9 @@
+[Unit]
+Description=提醒中心每分鐘跑一次
+
+[Timer]
+OnCalendar=*-*-* *:*:00 Asia/Taipei
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

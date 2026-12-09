@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# 說明：服務失敗時通知一次並放進待辦（systemd OnFailure → castle-failure@.service）；待辦還沒按完成，同一個服務再失敗不再通知
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+unit="${1:?用法：castle failure <unit 名稱，例 castle-remind.service>}"
+name="${unit%.service}"; name="${name#castle-}"
+id="fail-$name"
+text="修 $unit（$(date "+%m/%d %H:%M") 失敗；看 journalctl --user -u $unit）"
+logs="$(journalctl --user -u "$unit" -n 6 --no-pager -o cat 2>&1 | cut -c1-200)"
+if r="$(castle remind ensure-todo "$id" "$text" 2>&1)"; then
+  if [ "$r" = open ]; then echo "$unit 又失敗；待辦 $id 還沒完成，不再通知"; exit 0; fi
+  castle notify info "$unit 失敗，已放到待辦（$id）。修好按完成；在那之前同一個服務再失敗不會再通知。
+$logs"
+  castle today refresh >/dev/null 2>&1 || true
+else
+  # 提醒中心本身壞了（例：remind.py 語法錯誤）待辦加不進去：改用記號檔，24 小時內只通知一次
+  mark="$HOME/castle/state/failure/$name"
+  mkdir -p "${mark%/*}"
+  if [ -n "$(find "$mark" -mmin -1440 2>/dev/null)" ]; then echo "$unit 又失敗；24 小時內通知過"; exit 0; fi
+  touch "$mark"
+  castle notify info "$unit 失敗，而且待辦加不進去（提醒中心可能也壞了），24 小時內不再通知：
+${r:0:300}
+$logs"
+fi

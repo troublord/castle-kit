@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# 擋下 commit 的檢查：全部 .py 的語法、castle test。不過就不 commit；測試本身壞了也要先修好測試
+# 啟用：git config core.hooksPath githooks
+cd "$(git rev-parse --show-toplevel)"
+git ls-files -z '*.py' | python3 -c '
+import ast, os, sys
+bad = 0
+for f in sys.stdin.buffer.read().decode("utf-8").split("\0"):
+    if not f or not os.path.isfile(f):
+        continue
+    try:
+        ast.parse(open(f, "rb").read(), f)
+    except SyntaxError as e:
+        print(f"語法錯誤 {f}:{e.lineno} {e.msg}"); bad = 1
+sys.exit(bad)' || { echo "pre-commit：有 .py 語法錯誤，commit 擋下"; exit 1; }
+commands/test >/tmp/castle-precommit-test.log 2>&1 || { cat /tmp/castle-precommit-test.log; echo "pre-commit：測試沒過，commit 擋下（看上面 ✗ 的）"; exit 1; }
+# 在中控上 commit 時，把實際在跑的 systemd 排程檔複製進 repo，跟程式一起進版本紀錄（還原時複製回 ~/.config/systemd/user/）
+if [ -d "$HOME/.config/systemd/user" ] && ls "$HOME"/.config/systemd/user/castle-* >/dev/null 2>&1; then
+  rsync -a --include="castle-*.service" --include="castle-*.timer" --include="castle-*.path" --exclude="*" "$HOME/.config/systemd/user/" systemd/ 2>/dev/null && git add -A systemd
+fi
