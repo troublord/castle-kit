@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# 說明：今天的判斷：拉行事曆、提醒與近況，claude 判斷今天最值得知道的事與提前準備（--print 印出推播文字）
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+KIT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$KIT/venv/bin/python"; [ -x "$PY" ] || PY=python3
+cd "$KIT/today"
+msg="$("$PY" brief.py "$@" 2>&1)"
+code=$?
+if [ $code -ne 0 ]; then
+  castle notify info "今天的判斷有問題（exit $code）
+${msg:0:600}"
+  echo "$msg"; exit 1
+fi
+echo "$msg"

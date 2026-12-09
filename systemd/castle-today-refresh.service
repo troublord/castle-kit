@@ -1,0 +1,7 @@
+[Unit]
+Description=今日報：更新行動地圖（每小時保底）
+OnFailure=castle-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/castle today refresh

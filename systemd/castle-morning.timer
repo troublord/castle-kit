@@ -1,0 +1,10 @@
+[Unit]
+Description=早上排程：平日 06:30、週末 07:30（錯過開機補跑）
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 06:30:00 Asia/Taipei
+OnCalendar=Sat,Sun *-*-* 07:30:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

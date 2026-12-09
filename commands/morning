@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# 說明：早上排程一條鏈：判斷→今日報，檢查 claude 版本與沒 commit 的改動、最後備份 state；一步失敗後面照跑，最後彙總知會。推播由提醒中心的 morning 那則發
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+failed=()
+step() {  # step <名稱> <castle 參數…>
+  local name="$1"; shift
+  echo "== $name：castle $*"
+  castle "$@"
+  local code=$?
+  [ $code -ne 0 ] && failed+=("$name（exit $code）")
+}
+# 自己的模組要在早上先跑的（例如抓帳單），加在判斷之前
+step 判斷 brief
+step 今日報 today morning
+step claude版本 versions check
+step 沒commit dev check
+step 備份state backup state
+if [ ${#failed[@]} -gt 0 ]; then
+  castle notify info "早上排程有步驟失敗：${failed[*]}
+看 journalctl --user -u castle-morning"
+  exit 1
+fi

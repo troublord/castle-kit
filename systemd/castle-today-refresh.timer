@@ -1,0 +1,8 @@
+[Unit]
+Description=今日報行動地圖每小時保底更新 09:00–23:00
+
+[Timer]
+OnCalendar=*-*-* 09..23:00:00 Asia/Taipei
+
+[Install]
+WantedBy=timers.target

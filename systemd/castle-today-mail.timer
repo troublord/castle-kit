@@ -1,0 +1,9 @@
+[Unit]
+Description=今日報信件 12:30、18:30 更新（錯過開機補跑）
+
+[Timer]
+OnCalendar=*-*-* 12,18:30:00 Asia/Taipei
+Persistent=true
+
+[Install]
+WantedBy=timers.target

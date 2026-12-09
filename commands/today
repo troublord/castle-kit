@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# 說明：產生今日報網頁：不加參數全部重抓（完成或失敗都知會）｜refresh 只更新行動地圖（agent 改完提醒／行事曆、每小時）｜mail 再加信件；morning 給早上鏈用（成功不知會）
+set -u
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+KIT="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+PY="$KIT/venv/bin/python"; [ -x "$PY" ] || PY=python3
+export TODAY_REPORT_OUTPUT="${TODAY_REPORT_OUTPUT:-$HOME/castle/www/today/index.html}"
+URL="$(cat "$HOME/.config/castle/today_url" 2>/dev/null || echo '（網址尚未設定）')"
+
+mode="${1:-}"
+case "$mode" in
+  ""|full|morning) flag="" ;;
+  refresh) flag="--refresh" ;;
+  mail) flag="--mail" ;;
+  *) echo "用法：castle today [refresh|mail|morning]"; exit 2 ;;
+esac
+# 同時只跑一個（agent 觸發的 refresh 可能碰上排程）；等最多 120 秒
+mkdir -p "$HOME/castle/state/today" "$(dirname "$TODAY_REPORT_OUTPUT")"
+exec 9>"$HOME/castle/state/today/.build.lock"
+flock -w 120 9 || { echo "另一個今日報還在產生，略過"; exit 0; }
+msg="$("$PY" "$KIT/today/build_report.py" $flag 2>&1)"
+code=$?
+
+if [ $code -ne 0 ] || [ ! -s "$TODAY_REPORT_OUTPUT" ]; then
+  castle notify info "今日報產生失敗（exit $code）
+${msg:0:500}"
+  exit 1
+fi
+if [ -n "$flag" ]; then  # refresh／mail：成功不知會；有來源失敗才知會
+  case "$msg" in *來源失敗*) castle notify info "今日報（$mode）有來源失敗
+${msg:0:500}" ;; esac
+  echo "$msg"; exit 0
+fi
+[ "$mode" = morning ] && { echo "$msg"; exit 0; }  # 網址與判斷由提醒中心的 morning 推
+castle notify info "今日報好了
+$URL
+${msg:0:400}"
+echo "$msg"

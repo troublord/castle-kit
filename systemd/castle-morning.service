@@ -1,0 +1,8 @@
+[Unit]
+Description=早上排程一條鏈（判斷、今日報、檢查、備份）
+OnFailure=castle-failure@%n.service
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/castle morning

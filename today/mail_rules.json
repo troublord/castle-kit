@@ -1,0 +1,22 @@
+{
+ "_說明": [
+  "今日報的信件篩選規則。由上往下比對，第一條符合的就決定；都不符合的信照常顯示（Gmail 促銷、社群分類的除外，算進已略過）。",
+  "action：show 顯示、skip 略過（頁尾只算數量）。kind：頁面上的標籤；略過時當分組名稱。",
+  "from：寄件地址。有 @ 要完全相同；沒有 @ 就是網域，子網域也算（example.com 對得到 news@mail.example.com）。不寫 = 任何寄件者。",
+  "subject：主旨含其中任一個詞就算（不分大小寫）。不寫 = 任何主旨。",
+  "calendar：true 時從預覽抓預約時間（例如 2026/10/30(五) 19:15）查行事曆；前後 30 分鐘內有行程開始就略過，找不到才顯示。",
+  "自己寄過信的對話串有新回覆，不看規則一律顯示。下面是通用的起點，照自己的信箱增刪。"
+ ],
+ "rules": [
+  {"action": "show", "kind": "異常", "subject": ["登入失敗", "不明裝置", "可疑", "重大安全性", "suspicious", "unusual"]},
+
+  {"action": "show", "kind": "電子報", "from": "newsletter@example.com"},
+  {"action": "skip", "kind": "社群通知", "from": "notifications@github.com"},
+  {"action": "skip", "kind": "留存", "from": "booking.example.com", "calendar": true},
+  {"action": "skip", "kind": "行銷", "from": ["shop.example.com", "promo.example.com"]},
+
+  {"action": "show", "kind": "錢／期限", "subject": ["電子帳單", "電子對帳單", "費用通知單", "繳費通知", "will expire", "has expired"]},
+  {"action": "skip", "kind": "留存", "subject": ["登入成功", "新登入", "new login", "新裝置", "new device", "信任裝置", "認證成功", "設定異動", "一次性密碼", "驗證碼", "登入代碼", "安全性代碼"]},
+  {"action": "skip", "kind": "留存", "subject": ["對帳單", "交易成功", "轉帳成功", "扣帳通知", "繳費成功", "繳款證明", "電子發票", "收據", "付款成功", "訂閱項目已確認"]}
+ ]
+}
