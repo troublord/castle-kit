@@ -1,0 +1,16 @@
+# secrets
+.env
+*.env
+secrets/
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.obsidian/workspace*.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
