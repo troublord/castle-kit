@@ -55,9 +55,24 @@
 
 ![待辦](docs/screenshots/remind.jpg)
 
-## 沒放進來的
+## 我自己的版本
 
-我自己的版本還有記帳、資產總覽、Telegram bot、知識庫，這些綁著我的銀行格式與個人工作流，沒有收進這個 repo。
+這個 repo 是核心。我每天實際在用的版本多了記帳、財務總報、資產、投資、利馬斯的手記（記錄已經做到的事）、運勢，以及 Telegram bot 和知識庫。這些綁著我的銀行帳單格式與個人工作流，所以沒有收進來，只放截圖（全部是假資料）。
+
+**完整的今日報**：側欄多了記帳、手記、財務頁；頂端數字卡多了本期花費、手記、部落格搜尋點擊。
+
+![完整今日報](docs/screenshots/mine-today.jpg)
+![投資與手記](docs/screenshots/mine-invest-journal.jpg)
+![運勢](docs/screenshots/mine-fortune.jpg)
+
+**記帳**：Telegram 傳一句「午餐 120」就記好；信用卡帳單到了自動對帳。
+
+![記帳](docs/screenshots/mine-ledger.jpg)
+
+**財務總報與資產**：每月收入照計畫分到各桶，看實際有沒有超出；資產頁看持股、存款與總資產走勢。
+
+![財務總報](docs/screenshots/mine-overview.jpg)
+![資產](docs/screenshots/mine-assets.jpg)
 
 ## 關於
 
