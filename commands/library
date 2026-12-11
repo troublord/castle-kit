@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# 說明：知識庫：check [路徑]（查 frontmatter、死連結、歧義連結；預設 ~/castle/library）
+DIR="$(dirname "$(readlink -f "$0")")/../library"
+case "${1:-}" in
+  check) shift; exec python3 "$DIR/check.py" "$@" ;;
+  *) echo "用法：castle library check [知識庫路徑]"; exit 1 ;;
+esac
